@@ -5,6 +5,12 @@ metadata:
   namespace: cryptiva
 spec:
   replicas: 1
+  # Recreate in place: this single-node cluster cannot schedule a surge pod.
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
   template:
     spec:
       containers:
