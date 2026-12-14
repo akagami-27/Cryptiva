@@ -13,6 +13,8 @@ spec:
       app.kubernetes.io/name: cryptiva
   strategy:
     type: RollingUpdate
+    # Single-node CPU capacity: avoid scheduling old and new pods together.
+    # With one replica, this permits a brief interruption during replacement.
     rollingUpdate:
       maxSurge: 0
       maxUnavailable: 1
