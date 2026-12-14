@@ -33,7 +33,7 @@ The production overlay is authoritative. The previous flat Deployment, ConfigMap
 5. Confirm `letsencrypt-prod` exists as a suitable ClusterIssuer. The Ingress requests a certificate for `cryptiva.smolelab.com` into `cryptiva-tls`; certificate issuance also depends on the issuer's configured challenge reaching this Ingress. If Cloudflare terminates TLS at the edge and uses HTTP to the origin, have the infrastructure owner decide whether this TLS configuration matches that design before applying it. Do not disable origin certificate verification.
 6. Confirm the MongoDB URI and Supabase project/bucket are the intended production services, the storage bucket is private, and the service-role key is scoped and protected appropriately. The application starts its HTTP listener only after MongoDB connects. MongoDB unavailability causes startup failure; probes do not make the database optional.
 7. Confirm node capacity for the Production overlay's resource requests and limits. The values are initial planning limits, not measured ClamAV memory or throughput results. Adjust them after measuring ClamAV initialization, upload concurrency, and ephemeral storage use.
-8. The container entrypoint runs `freshclam` as root, then uses `gosu` to run Node as the image's `node` user. Do not set `runAsNonRoot` or drop all Linux capabilities without changing and testing that startup path. The pod uses RuntimeDefault seccomp, disables privilege escalation, and gives the upload `emptyDir` group ownership for UID/GID 1000. The upload volume is temporary and is not a backup.
+8. ClamAV runs as a dedicated sidecar using the official `clamav/clamav` image. The sidecar runs both `clamd` and the FreshClam updater; its TCP port is reachable only inside the shared pod network and must never be exposed through a Service or Ingress. The application streams file contents to `clamd` so the sidecar does not need access to the application's temporary upload directory. ClamAV requires substantial RAM: the official documentation recommends 3 GiB minimum and 4 GiB preferred. Confirm node capacity before deployment. The application container runs Node as the image's `node` user. The pod uses RuntimeDefault seccomp, disables privilege escalation, and gives the upload `emptyDir` group ownership for UID/GID 1000. The upload volume is temporary and is not a backup.
 
 ## Create the namespace and application Secret
 
@@ -48,7 +48,7 @@ SESSION_SECRET
 JWT_SECRET
 ```
 
-The local file was selectively prepared from the existing `.env` without printing values. Review its target services locally before using it. It is not added to Git. Never copy the full development `.env` into the Kubernetes Secret. `SUPABASE_BUCKET`, `PUBLIC_APP_URL`, ClamAV paths, and `NODE_ENV` are non-secret configuration in the ConfigMap; `JWT_TTL_SECONDS` is set by the Deployment.
+The local file was selectively prepared from the existing `.env` without printing values. Review its target services locally before using it. It is not added to Git. Never copy the full development `.env` into the Kubernetes Secret. `SUPABASE_BUCKET`, `PUBLIC_APP_URL`, `CLAMDSCAN_PATH`, `CLAMAV_HOST`, `CLAMAV_PORT`, and `NODE_ENV` are non-secret configuration in the ConfigMap; `JWT_TTL_SECONDS` is set by the Deployment. `CLAMAV_CONFIG_PATH` is set by the application image.
 
 Create or update the namespace:
 
@@ -100,7 +100,7 @@ No `.github/workflows/` directory or Harbor/Kubernetes workflow exists in this c
 
 - One container serves the built React application and Express API on port 3000; the ClusterIP Service exposes port 80 internally.
 - `/health/live` reports process liveness and `/health/ready` reports MongoDB readiness. The server binds only after MongoDB connection succeeds.
-- The startup probe allows up to 15 minutes for the listener to become available. It cannot keep an entrypoint that is stuck in ClamAV initialization healthy indefinitely; it eventually restarts an unresponsive container.
+- The application startup probe allows up to 15 minutes for the listener to become available. Pod readiness also requires the ClamAV sidecar TCP probe to pass, so the Service does not route traffic to a pod until the scanner daemon is listening.
 - `/app/tmp` uses a size-limited `emptyDir` for plaintext upload staging. It is ephemeral and should not be used for persistent or encrypted-file storage.
 - Supabase Storage, MongoDB, the Harbor registry, NGINX Ingress, Cloudflare Tunnel, DNS, and cert-manager are external infrastructure. These manifests do not create them.
 - No manifests were applied, and no cluster, registry, database, storage service, or certificate issuer was contacted during this work.

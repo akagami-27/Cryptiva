@@ -9,14 +9,15 @@ RUN npm --prefix client run build
 
 FROM node:22-bookworm-slim AS runtime
 ENV NODE_ENV=production PORT=3000 \
-    CLAMSCAN_PATH=/usr/bin/clamscan \
-    CLAMAV_DATABASE_PATH=/var/lib/clamav
+    CLAMDSCAN_PATH=/usr/bin/clamdscan \
+    CLAMAV_HOST=127.0.0.1 \
+    CLAMAV_PORT=3310 \
+    CLAMAV_CONFIG_PATH=/tmp/clamdscan.conf
 WORKDIR /app
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
     ca-certificates \
-    clamav \
-    clamav-freshclam \
+    clamdscan \
     gosu \
     && update-ca-certificates \
     && rm -rf /var/lib/apt/lists/*
@@ -32,6 +33,7 @@ COPY --from=build /app/views ./views
 COPY --from=build /app/public ./public
 COPY --from=build /app/client/dist ./client/dist
 COPY docker-entrypoint.sh ./docker-entrypoint.sh
+COPY config/clamdscan.conf ./config/clamdscan.conf
 RUN mkdir -p /app/tmp \
     && chown node:node /app/tmp \
     && chmod +x /app/docker-entrypoint.sh

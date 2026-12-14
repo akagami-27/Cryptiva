@@ -32,7 +32,7 @@ Copy `.env.example` to `.env` for local work and supply these values. Never comm
 - `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_BUCKET`: Supabase project and private storage bucket settings.
 - `PUBLIC_APP_URL`: local `http://127.0.0.1:3000`; production exact HTTPS origin.
 - `NODE_ENV`, `PORT`: use `production` and `3000` in the production container.
-- `CLAMSCAN_PATH`, `CLAMAV_DATABASE_PATH`: scanner binary and virus definitions location. The supplied Debian image configures these paths.
+- `CLAMDSCAN_PATH`, `CLAMAV_HOST`, `CLAMAV_PORT`, `CLAMAV_CONFIG_PATH`: ClamD client binary and private daemon connection settings. The application streams file contents to the ClamAV sidecar.
 - `VITE_API_PROXY_TARGET`: optional local Vite proxy target; defaults to `http://127.0.0.1:3000`.
 
 Generate independent random values with a password manager or secrets manager, then enter them directly into the local `.env` file or the deployment secret store. Do not echo secret values into terminal output, source control, or logs. Keep `SESSION_SECRET`, `MASTER_ENCRYPTION_KEY`, and `JWT_SECRET` separate.
@@ -61,11 +61,11 @@ To run the integrated container locally, configure `.env` with valid service cre
 docker compose up --build
 ```
 
-Then open `http://127.0.0.1:3000/react`. Compose exposes only the application HTTP port; Atlas and Supabase remain external. The entrypoint initializes ClamAV definitions and fails closed if it cannot initialize them, so the container needs outbound access to the ClamAV mirrors.
+Then open `http://127.0.0.1:3000/react`. Compose exposes only the application HTTP port; the ClamAV daemon port remains private to the Compose network, while Atlas and Supabase remain external. The official ClamAV sidecar runs `clamd` and the FreshClam updater; its health check gates application startup. Both containers need outbound access to the ClamAV mirrors for definition updates.
 
 ## Kubernetes preparation
 
-The supplied manifests include a two replica Deployment, ClusterIP Service, health probes, ConfigMap, and TLS Ingress. The app trusts one ingress proxy hop, uses secure cookies in production, stores sessions in MongoDB, and reads/writes file objects in shared Supabase Storage. No database or storage service is exposed by the manifests.
+The supplied manifests include a single-replica Deployment with an application container and ClamAV sidecar, ClusterIP Service, health probes, ConfigMap, and TLS Ingress. The app trusts one ingress proxy hop, uses secure cookies in production, stores sessions in MongoDB, and reads/writes file objects in shared Supabase Storage. No database or storage service is exposed by the manifests.
 
 Before applying them:
 
