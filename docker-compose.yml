@@ -1,4 +1,19 @@
 services:
+  clamav:
+    image: clamav/clamav:1.5.5-debian13-slim
+    environment:
+      CLAMAV_NO_CLAMD: "false"
+      CLAMAV_NO_FRESHCLAMD: "false"
+      FRESHCLAM_CHECKS: "24"
+    volumes:
+      - clamav-db:/var/lib/clamav
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "printf 'TCPSocket 3310\\nTCPAddr 127.0.0.1\\n' > /tmp/clamdscan-health.conf && clamdscan --config-file=/tmp/clamdscan-health.conf --ping=1"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 180s
   cryptiva:
     build:
       context: .
@@ -9,8 +24,12 @@ services:
       NODE_ENV: ${NODE_ENV:-development}
       PORT: 3000
       PUBLIC_APP_URL: ${PUBLIC_APP_URL:-http://127.0.0.1:3000}
-      CLAMSCAN_PATH: /usr/bin/clamscan
-      CLAMAV_DATABASE_PATH: /var/lib/clamav
+      CLAMDSCAN_PATH: /usr/bin/clamdscan
+      CLAMAV_HOST: clamav
+      CLAMAV_PORT: 3310
+    depends_on:
+      clamav:
+        condition: service_healthy
     ports:
       - "3000:3000"
     restart: unless-stopped
@@ -24,3 +43,6 @@ services:
       timeout: 5s
       retries: 5
       start_period: 120s
+
+volumes:
+  clamav-db:

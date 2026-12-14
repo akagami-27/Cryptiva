@@ -8,5 +8,6 @@ data:
   PORT: "3000"
   PUBLIC_APP_URL: "https://cryptiva.smolelab.com"
   SUPABASE_BUCKET: "cryptiva-files"
-  CLAMSCAN_PATH: "/usr/bin/clamscan"
-  CLAMAV_DATABASE_PATH: "/var/lib/clamav"
+  CLAMDSCAN_PATH: "/usr/bin/clamdscan"
+  CLAMAV_HOST: "127.0.0.1"
+  CLAMAV_PORT: "3310"
