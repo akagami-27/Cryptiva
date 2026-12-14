@@ -964,9 +964,29 @@ router.get(
                 });
             });
 
-            return res.send(
-                plaintext
-            );
+            // Express may still be writing the supplied Buffer after res.send()
+            // returns. Send a dedicated copy and wipe it only when the response
+            // has finished or the connection has closed. The original plaintext
+            // remains safe to clear in this handler's finally block.
+            const responseBody = Buffer.from(plaintext);
+            let responseBodyCleared = false;
+            const clearResponseBody = () => {
+                if (responseBodyCleared) return;
+                responseBodyCleared = true;
+                responseBody.fill(0);
+                res.removeListener('finish', clearResponseBody);
+                res.removeListener('close', clearResponseBody);
+            };
+
+            res.once('finish', clearResponseBody);
+            res.once('close', clearResponseBody);
+
+            try {
+                return res.send(responseBody);
+            } catch (sendError) {
+                clearResponseBody();
+                throw sendError;
+            }
 
         } catch (error) {
 
