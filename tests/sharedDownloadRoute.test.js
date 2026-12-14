@@ -292,11 +292,12 @@ app.use((req, res, next) => {
         const originalSend = res.send;
         res.send = function (body) {
             if (!Buffer.isBuffer(body)) return originalSend.call(this, body);
+            const splitAt = Math.max(1, Math.floor(body.length / 2));
             const timer = setTimeout(() => {
-                if (!this.destroyed) this.end(body.subarray(1024));
-            }, 2000);
+                if (!this.destroyed) this.end(body.subarray(splitAt));
+            }, 25);
             this.once('close', () => clearTimeout(timer));
-            this.write(body.subarray(0, 1024));
+            this.write(body.subarray(0, splitAt));
             return this;
         };
     }
@@ -428,6 +429,17 @@ test('actual ordinary-download route verifies the plaintext SHA-256 and returns 
     assert.equal(context.storageDownloads, 1);
     assert.equal(context.fileQueries.length, 1);
     assert.equal(String(context.fileQueries[0].ownerId), String(context.user._id));
+});
+
+test('ordinary-download route preserves file bytes when the HTTP response is sent in chunks', async () => {
+    reset();
+    const response = await ordinaryDownloadRequest()
+        .set('x-test-slow-send', 'yes')
+        .buffer(true);
+
+    assert.equal(response.status, 200);
+    assert.deepEqual(response.body, plaintext);
+    assert.equal(context.storageDownloads, 1);
 });
 
 test('ordinary-download route blocks tampered ciphertext before sending file bytes', async () => {
