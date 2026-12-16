@@ -83,56 +83,19 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
 
       - name: Scan Harbor Image with Trivy
+        uses: aquasecurity/trivy-action@0.36.0
+        with:
+          image-ref: ${{ vars.HARBOR_HOST || secrets.HARBOR_HOST }}/${{ vars.HARBOR_PROJECT || secrets.HARBOR_PROJECT }}/cryptiva:${{ steps.meta.outputs.version }}
+          scan-type: image
+          scanners: vuln
+          vuln-type: os,library
+          severity: UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL
+          format: table
+          exit-code: '0'
+          ignore-unfixed: false
         env:
-          HARBOR_HOST: ${{ vars.HARBOR_HOST || secrets.HARBOR_HOST }}
-          HARBOR_PROJECT: ${{ vars.HARBOR_PROJECT || secrets.HARBOR_PROJECT }}
-          HARBOR_USERNAME: ${{ vars.HARBOR_USERNAME || secrets.HARBOR_USERNAME }}
-          HARBOR_PASSWORD: ${{ secrets.HARBOR_PASSWORD }}
-          IMAGE_TAG: ${{ steps.meta.outputs.version }}
-        run: |
-          set -euo pipefail
-
-          HARBOR_URL="https://${HARBOR_HOST}"
-          HARBOR_REPOSITORY="cryptiva"
-          REPOSITORY_PATH=$(jq -rn --arg value "$HARBOR_REPOSITORY" '$value | @uri')
-          PROJECT_PATH=$(jq -rn --arg value "$HARBOR_PROJECT" '$value | @uri')
-          ARTIFACT_PATH=$(jq -rn --arg value "$IMAGE_TAG" '$value | @uri')
-          ARTIFACT_API="$HARBOR_URL/api/v2.0/projects/$PROJECT_PATH/repositories/$REPOSITORY_PATH/artifacts/$ARTIFACT_PATH"
-
-          echo "Requesting Harbor vulnerability scan for cryptiva:$IMAGE_TAG"
-          curl --fail --silent --show-error \
-            --user "$HARBOR_USERNAME:$HARBOR_PASSWORD" \
-            --request POST \
-            "$ARTIFACT_API/scan"
-
-          echo "Waiting for Harbor's configured vulnerability scanner to finish..."
-          for attempt in $(seq 1 60); do
-            ARTIFACT=$(curl --fail --silent --show-error \
-              --user "$HARBOR_USERNAME:$HARBOR_PASSWORD" \
-              "$ARTIFACT_API?with_scan_overview=true")
-
-            SCAN_STATUS=$(printf '%s' "$ARTIFACT" | jq -r \
-              '[.scan_overview // {} | to_entries[]?.value.scan_status][0] // empty')
-
-            if [ "$SCAN_STATUS" = "Success" ]; then
-              printf '%s' "$ARTIFACT" | jq -r '
-                .scan_overview // {} | to_entries[]?.value |
-                "Scan status: \(.scan_status)\nSeverity: \(.severity // "Unknown")\nVulnerabilities: Critical=\(.summary.critical // 0), High=\(.summary.high // 0), Medium=\(.summary.medium // 0), Low=\(.summary.low // 0), Unknown=\(.summary.unknown // 0)"
-              '
-              echo "Harbor vulnerability scan completed."
-              exit 0
-            fi
-
-            if [ "$SCAN_STATUS" = "Error" ]; then
-              echo "Harbor vulnerability scan failed."
-              exit 1
-            fi
-
-            sleep 10
-          done
-
-          echo "Timed out waiting for Harbor vulnerability scan."
-          exit 1
+          TRIVY_USERNAME: ${{ vars.HARBOR_USERNAME || secrets.HARBOR_USERNAME }}
+          TRIVY_PASSWORD: ${{ secrets.HARBOR_PASSWORD }}
 
   # ============================================================================
   # 3. CD Stage: Deploy to Production Kubernetes
