@@ -42,14 +42,17 @@ test('accepts supported extensions', () => {
 
 test('rejects unsupported and dangerous extensions', () => {
     for (const name of ['script.js', 'app.exe', 'archive.zip', 'noextension']) {
-        assert.throws(() => validateExtension(name));
+        assert.throws(
+            () => validateExtension(name),
+            (error) => error.code === 'UNSUPPORTED_FILE_TYPE'
+        );
     }
 });
 
 test('rejects an empty file', async () => {
     const temp = await tempFile('');
     try {
-        await assert.rejects(validateFileSize(temp.file), /Empty files/);
+        await assert.rejects(validateFileSize(temp.file), (error) => error.code === 'EMPTY_FILE');
     } finally {
         await temp.cleanup();
     }
@@ -58,7 +61,7 @@ test('rejects an empty file', async () => {
 test('rejects a file larger than the configured limit', async () => {
     const temp = await tempFile(Buffer.alloc(MAX_FILE_SIZE + 1));
     try {
-        await assert.rejects(validateFileSize(temp.file), /50 MB/);
+        await assert.rejects(validateFileSize(temp.file), (error) => error.code === 'FILE_TOO_LARGE');
     } finally {
         await temp.cleanup();
     }
@@ -81,7 +84,7 @@ test('rejects a PDF extension with a non-PDF signature', async () => {
         await fs.writeFile(file, 'not a real PDF');
         await assert.rejects(
             validateUploadedFile('fake.pdf', file),
-            /signature/
+            (error) => error.code === 'INVALID_FILE_FORMAT'
         );
     } finally {
         await fs.rm(dir, { recursive: true, force: true });

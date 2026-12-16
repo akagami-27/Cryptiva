@@ -123,7 +123,9 @@ installModuleMock('../services/fileValidationService', {
     async validateUploadedFile(originalName) {
         context.validationCalls += 1;
         if (context.scenario.validationFailureOn === context.validationCalls) {
-            throw new Error('simulated validation rejection');
+            const error = new Error('simulated validation rejection');
+            error.code = context.scenario.validationErrorCode;
+            throw error;
         }
         return {
             originalName,
@@ -229,15 +231,28 @@ test('successful single-file and multi-file uploads remove their plaintext tempo
     assert.equal(batch.body.files.length, 2);
 });
 
-test('validation rejection and malware detection both remove temporary uploads', async () => {
-    resetScenario({ validationFailureOn: 1 });
-    const invalid = await withUploadAndCleanupAssertion(['invalid.txt']);
-    assert.equal(invalid.status, 500);
+test('validation errors return safe classified responses and remove temporary uploads', async () => {
+    const cases = [
+        ['UNSUPPORTED_FILE_TYPE', 415],
+        ['FILE_TOO_LARGE', 413],
+        ['EMPTY_FILE', 400],
+        ['INVALID_FILE_FORMAT', 415]
+    ];
+
+    for (const [validationErrorCode, expectedStatus] of cases) {
+        resetScenario({ validationFailureOn: 1, validationErrorCode });
+        const invalid = await withUploadAndCleanupAssertion(['invalid.txt']);
+        assert.equal(invalid.status, expectedStatus);
+        assert.equal(invalid.body.code, validationErrorCode);
+        assert.equal(typeof invalid.body.error, 'string');
+        assert.doesNotMatch(invalid.body.error, /simulated|stack|routes|services/i);
+    }
 
     resetScenario({ infectedOn: [1] });
     const infected = await withUploadAndCleanupAssertion(['infected.txt']);
-    assert.equal(infected.status, 400);
-    assert.match(infected.body.error, /security scanner/);
+    assert.equal(infected.status, 422);
+    assert.equal(infected.body.code, 'MALWARE_DETECTED');
+    assert.match(infected.body.error, /security scan/);
 });
 
 test('scanner failure removes its temporary upload', async () => {
@@ -259,17 +274,21 @@ test('encryption and unexpected metadata failures remove their temporary uploads
     resetScenario({ encryptionFailure: true });
     const encryption = await withUploadAndCleanupAssertion(['encryption-error.txt']);
     assert.equal(encryption.status, 500);
+    assert.equal(encryption.body.code, 'UPLOAD_FAILED');
+    assert.doesNotMatch(JSON.stringify(encryption.body), /simulated encryption failure|routes|stack/i);
 
     resetScenario({ createFailureOn: 1 });
     const metadata = await withUploadAndCleanupAssertion(['metadata-error.txt']);
     assert.equal(metadata.status, 500);
+    assert.equal(metadata.body.code, 'UPLOAD_FAILED');
 });
 
 test('storage failure removes temporary data and preserves rollback behavior', async () => {
     resetScenario({ storageFailureOn: 1 });
     const response = await withUploadAndCleanupAssertion(['storage-error.txt']);
-    assert.equal(response.status, 500);
-    assert.match(response.body.error, /upload failed/i);
+    assert.equal(response.status, 503);
+    assert.equal(response.body.code, 'STORAGE_UNAVAILABLE');
+    assert.match(response.body.error, /temporarily unavailable/i);
     assert.equal(context.records.length, 0);
     assert.equal(context.storageRemovals.length, 1);
 });

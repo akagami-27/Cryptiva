@@ -153,14 +153,16 @@ function handleUploadFiles(req, res, next) {
 
         if (error instanceof multer.MulterError) {
             return res.status(tooLarge ? 413 : 400).json({
+                code: tooLarge ? 'FILE_TOO_LARGE' : 'INVALID_UPLOAD_REQUEST',
                 error: tooLarge
-                    ? 'The uploaded file exceeds the allowed size.'
-                    : 'The upload could not be processed.'
+                    ? 'File is too large. Please upload a smaller file.'
+                    : 'The upload could not be processed. Please check your selection and try again.'
             });
         }
 
         console.error('Upload middleware failed:', error);
         return res.status(500).json({
+            code: 'UPLOAD_FAILED',
             error: 'File upload failed. Please try again.'
         });
     });
@@ -471,9 +473,9 @@ router.post(
                         scanResult.infected
                     ) {
 
-                        throw new Error(
-                            'File rejected because malware was detected.'
-                        );
+                        const malwareError = new Error('File rejected because malware was detected.');
+                        malwareError.code = 'MALWARE_DETECTED';
+                        throw malwareError;
 
                     }
 
@@ -481,9 +483,9 @@ router.post(
                         scanResult.error
                     ) {
 
-                        throw new Error(
-                            'Malware scanner failed.'
-                        );
+                        const scannerError = new Error('Malware scanner failed.');
+                        scannerError.code = 'MALWARE_SCANNER_UNAVAILABLE';
+                        throw scannerError;
 
                     }
 
@@ -613,16 +615,25 @@ router.post(
 
                     createdFiles.push(fileDocument);
 
-                    const { error: uploadError } = await supabase
-                        .storage
-                        .from(SUPABASE_BUCKET)
-                        .upload(storagePath, encrypted.ciphertext, {
-                            contentType: 'application/octet-stream',
-                            upsert: false
-                        });
+                    try {
+                        const { error: uploadError } = await supabase
+                            .storage
+                            .from(SUPABASE_BUCKET)
+                            .upload(storagePath, encrypted.ciphertext, {
+                                contentType: 'application/octet-stream',
+                                upsert: false
+                            });
 
-                    if (uploadError) {
-                        throw new Error(`Supabase upload failed: ${uploadError.message}`);
+                        if (uploadError) {
+                            const storageError = new Error(`Supabase upload failed: ${uploadError.message}`);
+                            storageError.code = 'STORAGE_UNAVAILABLE';
+                            throw storageError;
+                        }
+                    } catch (storageError) {
+                        if (storageError.code === 'STORAGE_UNAVAILABLE') throw storageError;
+                        const unavailable = new Error(`Supabase upload failed: ${storageError.message}`);
+                        unavailable.code = 'STORAGE_UNAVAILABLE';
+                        throw unavailable;
                     }
 
                     fileDocument.lifecycle = 'active';
@@ -709,42 +720,62 @@ router.post(
                 }
             }
 
-            const message = String(error?.message || '');
-
             let statusCode = 500;
             let publicMessage = 'File upload failed. Please try again.';
+            let errorCode = 'UPLOAD_FAILED';
 
-            if (
-                message === 'No files received.' ||
-                message.includes('File rejected because malware was detected.')
-            ) {
+            const code = error?.code;
+            if (code === 'UNSUPPORTED_FILE_TYPE') {
+                statusCode = 415;
+                errorCode = code;
+                publicMessage = 'This file type is not supported. Please select an allowed format.';
+            } else if (code === 'FILE_TOO_LARGE') {
+                statusCode = 413;
+                errorCode = code;
+                publicMessage = 'File is too large. Please upload a smaller file.';
+            } else if (code === 'EMPTY_FILE') {
                 statusCode = 400;
-                publicMessage =
-                    message === 'No files received.'
-                        ? 'No files received.'
-                        : 'The uploaded file was rejected by the security scanner.';
+                errorCode = code;
+                publicMessage = 'The selected file is empty. Please choose a file containing data.';
+            } else if (code === 'INVALID_FILE_FORMAT') {
+                statusCode = 415;
+                errorCode = code;
+                publicMessage = 'The file format could not be verified. Please choose a valid file.';
+            } else if (code === 'MALWARE_DETECTED' || String(error?.message || '').includes('File rejected because malware was detected.')) {
+                statusCode = 422;
+                errorCode = 'MALWARE_DETECTED';
+                publicMessage = 'Upload rejected. The file failed the security scan.';
             } else if (
-                error.code === 'SCAN_QUEUE_FULL' ||
-                error.code === 'SCAN_TIMEOUT' ||
-                error.code === 'CLAMAV_SPAWN_FAILED' ||
-                error.code === 'CLAMAV_SCAN_FAILED' ||
-                error.code === 'Malware scanner failed.' ||
-                message.includes('Malware scanner failed.')
+                code === 'SCAN_QUEUE_FULL' ||
+                code === 'SCAN_TIMEOUT' ||
+                code === 'CLAMAV_SPAWN_FAILED' ||
+                code === 'CLAMAV_SCAN_FAILED' ||
+                code === 'MALWARE_SCANNER_UNAVAILABLE' ||
+                code === 'Malware scanner failed.' ||
+                String(error?.message || '').includes('Malware scanner failed.')
             ) {
                 statusCode = 503;
+                errorCode = 'MALWARE_SCANNER_UNAVAILABLE';
                 publicMessage =
                     'File security scanning is temporarily unavailable. Please try again later.';
-            } else if (
-                message.toLowerCase().includes('file too large') ||
-                message.toLowerCase().includes('file size')
-            ) {
-                statusCode = 413;
-                publicMessage = 'The uploaded file exceeds the allowed size.';
+            } else if (code === 'STORAGE_UNAVAILABLE' || String(error?.message || '').includes('Supabase upload failed:')) {
+                statusCode = 503;
+                errorCode = 'STORAGE_UNAVAILABLE';
+                publicMessage = 'Upload service is temporarily unavailable. Please try again later.';
+            } else if (code === 'INVALID_FILENAME') {
+                statusCode = 400;
+                errorCode = code;
+                publicMessage = 'The filename is invalid. Please rename the file and try again.';
+            } else if (String(error?.message || '') === 'No files received.') {
+                statusCode = 400;
+                errorCode = 'NO_FILES_RECEIVED';
+                publicMessage = 'Please select at least one file to upload.';
             }
 
             return {
                 status: statusCode,
                 body: {
+                    code: errorCode,
                     error: rollbackFailures.length
                         ? 'The upload failed and some files could not be rolled back. Refresh your file list and contact support if they remain.'
                         : publicMessage,
