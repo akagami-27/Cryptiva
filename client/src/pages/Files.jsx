@@ -4,6 +4,7 @@ import AppShell from "../components/AppShell";
 import "../styles/files.css";
 import FileIntegrityDisclosure from "../components/FileIntegrityDisclosure";
 import { parseShareLimit } from "../utils/shareLimit";
+import { getUploadErrorDetails } from "../utils/uploadErrors";
 
 const formatSize = (bytes = 0) => {
   const units = ["B", "KB", "MB", "GB"];
@@ -331,11 +332,9 @@ export default function Files() {
             if (xhr.status >= 200 && xhr.status < 300) {
               resolve(data);
             } else {
-              reject(
-                new Error(
-                  data.message || data.error || `Upload failed (${xhr.status})`
-                )
-              );
+              const uploadError = new Error(data.error || data.message || "Upload failed.");
+              uploadError.code = data.code || "UPLOAD_FAILED";
+              reject(uploadError);
             }
           };
 
@@ -349,10 +348,18 @@ export default function Files() {
       await loadFiles();
     } catch (err) {
       await loadFiles();
-      const uploadError = err.message || "Upload could not be completed.";
-      notify(uploadedCount > 0
-        ? `${uploadedCount} file${uploadedCount === 1 ? " was" : "s were"} uploaded before the batch stopped. ${uploadError}`
-        : uploadError, "error");
+      const details = getUploadErrorDetails(err.code);
+      const partialMessage = uploadedCount > 0
+        ? `${uploadedCount} file${uploadedCount === 1 ? " was" : "s were"} uploaded before the batch stopped. `
+        : "";
+      window.clearTimeout(toastTimer.current);
+      setToast({
+        type: "error",
+        title: details.title,
+        message: `${partialMessage}${details.message}`,
+        action: details.action,
+      });
+      toastTimer.current = window.setTimeout(() => setToast(null), 6000);
     } finally {
       setUploading(false);
       setUploadProgress(0);
@@ -933,8 +940,13 @@ export default function Files() {
       )}
 
       {toast && (
-        <div className={`files-toast ${toast.type} show`} role="status">
-          {toast.message}
+        <div className={`files-toast ${toast.type} show${toast.title ? " files-toast-detailed" : ""}`} role={toast.type === "error" ? "alert" : "status"} aria-live={toast.type === "error" ? "assertive" : "polite"}>
+          {toast.title && <span className="files-toast-icon" aria-hidden="true">!</span>}
+          <div className="files-toast-copy">
+            {toast.title && <strong>{toast.title}</strong>}
+            <span>{toast.message}</span>
+            {toast.action && <small>{toast.action}</small>}
+          </div>
         </div>
       )}
       {dragActive && (

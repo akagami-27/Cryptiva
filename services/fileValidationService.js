@@ -75,23 +75,29 @@ function getExtension(filename) {
     return path.extname(filename).toLowerCase();
 }
 
+function validationError(code, message) {
+    const error = new Error(message);
+    error.code = code;
+    return error;
+}
+
 function validateFilename(filename) {
     if (!filename || typeof filename !== 'string') {
-        throw new Error('Invalid filename');
+        throw validationError('INVALID_FILENAME', 'Invalid filename');
     }
 
     const basename = path.basename(filename);
 
     if (basename !== filename) {
-        throw new Error('Invalid filename');
+        throw validationError('INVALID_FILENAME', 'Invalid filename');
     }
 
     if (basename.length > 255) {
-        throw new Error('Filename is too long');
+        throw validationError('INVALID_FILENAME', 'Filename is too long');
     }
 
     if (basename === '.' || basename === '..') {
-        throw new Error('Invalid filename');
+        throw validationError('INVALID_FILENAME', 'Invalid filename');
     }
 
     return basename;
@@ -101,19 +107,22 @@ function validateExtension(filename) {
     const extension = getExtension(filename);
 
     if (!extension) {
-        throw new Error(
+        throw validationError(
+            'UNSUPPORTED_FILE_TYPE',
             'Files without an extension are not allowed'
         );
     }
 
     if (BLOCKED_EXTENSIONS.has(extension)) {
-        throw new Error(
+        throw validationError(
+            'UNSUPPORTED_FILE_TYPE',
             `File type ${extension} is not allowed`
         );
     }
 
     if (!ALLOWED_EXTENSIONS.has(extension)) {
-        throw new Error(
+        throw validationError(
+            'UNSUPPORTED_FILE_TYPE',
             `File extension ${extension} is not supported`
         );
     }
@@ -125,15 +134,15 @@ async function validateFileSize(filePath) {
     const stats = await fs.stat(filePath);
 
     if (!stats.isFile()) {
-        throw new Error('Uploaded object is not a regular file');
+        throw validationError('INVALID_FILE_FORMAT', 'Uploaded object is not a regular file');
     }
 
     if (stats.size < 1) {
-        throw new Error('Empty files are not allowed');
+        throw validationError('EMPTY_FILE', 'Empty files are not allowed');
     }
 
     if (stats.size > MAX_FILE_SIZE) {
-        throw new Error('File exceeds the 50 MB size limit');
+        throw validationError('FILE_TOO_LARGE', 'File exceeds the 50 MB size limit');
     }
 
     return stats.size;
@@ -159,7 +168,8 @@ function validateDetectedType(extension, detectedType) {
             return;
         }
 
-        throw new Error(
+        throw validationError(
+            'INVALID_FILE_FORMAT',
             'Unable to verify the file signature'
         );
     }
@@ -183,7 +193,8 @@ function validateDetectedType(extension, detectedType) {
 
     if (compatibleExtensions[extension]) {
         if (!compatibleExtensions[extension].includes(detectedExtension)) {
-            throw new Error(
+            throw validationError(
+                'INVALID_FILE_FORMAT',
                 `File signature does not match ${extension}`
             );
         }
@@ -207,12 +218,14 @@ function validateDetectedType(extension, detectedType) {
             return;
         }
 
-        throw new Error(
+        throw validationError(
+            'INVALID_FILE_FORMAT',
             `File signature does not match ${extension}`
         );
     }
 
-    throw new Error(
+    throw validationError(
+        'INVALID_FILE_FORMAT',
         `File signature does not match ${extension}`
     );
 }

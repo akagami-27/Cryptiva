@@ -1291,6 +1291,51 @@
         rgba(255,100,124,0.20);
 }
 
+.files-toast-detailed {
+    display: flex;
+    align-items: flex-start;
+    gap: 11px;
+    max-width: 390px;
+    padding: 15px 17px;
+    border-color: rgba(255,100,124,0.38);
+    background: rgba(35, 20, 34, 0.98);
+}
+
+.files-toast-icon {
+    display: grid;
+    flex: 0 0 25px;
+    width: 25px;
+    height: 25px;
+    place-items: center;
+    border-radius: 50%;
+    background: rgba(255,100,124,0.16);
+    color: #ff8298;
+    font-size: 14px;
+    font-weight: 800;
+}
+
+.files-toast-copy {
+    display: grid;
+    gap: 5px;
+    min-width: 0;
+    line-height: 1.5;
+}
+
+.files-toast-copy strong {
+    color: #fff0f2;
+    font-size: 12px;
+}
+
+.files-toast-copy span {
+    color: #e7e3f4;
+    font-size: 11px;
+}
+
+.files-toast-copy small {
+    color: #c5b8ce;
+    font-size: 10px;
+}
+
 
 /* =========================================================
    UTILITIES
