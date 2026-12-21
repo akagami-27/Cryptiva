@@ -1465,23 +1465,22 @@ router.post(
                 }
 
 
-                const decipher =
-                    crypto.createDecipheriv(
-                        'aes-256-gcm',
-                        masterKey,
-                        Buffer.from(
-                            existingShare.tokenIv,
-                            'base64'
-                        )
-                    );
+                const tokenIv = Buffer.from(existingShare.tokenIv || '', 'base64');
+                const tokenAuthTag = Buffer.from(existingShare.tokenAuthTag || '', 'base64');
 
+                if (tokenIv.length !== 12 || tokenAuthTag.length !== 16) {
+                    masterKey.fill(0);
+                    throw new Error('Invalid existing share token IV or authentication tag.');
+                }
 
-                decipher.setAuthTag(
-                    Buffer.from(
-                        existingShare.tokenAuthTag,
-                        'base64'
-                    )
+                const decipher = crypto.createDecipheriv(
+                    'aes-256-gcm',
+                    masterKey,
+                    tokenIv,
+                    { authTagLength: 16 }
                 );
+
+                decipher.setAuthTag(tokenAuthTag);
 
 
                 const rawToken =

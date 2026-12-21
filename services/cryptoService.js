@@ -120,7 +120,8 @@ function decryptData(ciphertext, key, iv, authTag) {
     const decipher = crypto.createDecipheriv(
         AES_ALGORITHM,
         key,
-        iv
+        iv,
+        { authTagLength: AUTH_TAG_LENGTH }
     );
 
     decipher.setAuthTag(authTag);
@@ -206,7 +207,8 @@ function unwrapDataEncryptionKey(
         const decipher = crypto.createDecipheriv(
             AES_ALGORITHM,
             masterKey,
-            keyWrapIv
+            keyWrapIv,
+            { authTagLength: AUTH_TAG_LENGTH }
         );
 
         decipher.setAuthTag(keyWrapAuthTag);

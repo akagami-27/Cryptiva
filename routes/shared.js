@@ -59,23 +59,22 @@ function decryptShareToken(
     }
 
 
-    const decipher =
-        crypto.createDecipheriv(
-            'aes-256-gcm',
-            masterKey,
-            Buffer.from(
-                share.tokenIv,
-                'base64'
-            )
-        );
+    const tokenIv = Buffer.from(share.tokenIv || '', 'base64');
+    const tokenAuthTag = Buffer.from(share.tokenAuthTag || '', 'base64');
 
+    if (tokenIv.length !== 12 || tokenAuthTag.length !== 16) {
+        masterKey.fill(0);
+        throw new Error('Invalid share token IV or authentication tag.');
+    }
 
-    decipher.setAuthTag(
-        Buffer.from(
-            share.tokenAuthTag,
-            'base64'
-        )
+    const decipher = crypto.createDecipheriv(
+        'aes-256-gcm',
+        masterKey,
+        tokenIv,
+        { authTagLength: 16 }
     );
+
+    decipher.setAuthTag(tokenAuthTag);
 
 
     const rawToken =

@@ -354,9 +354,6 @@ router.get(
                         description:
                             1,
 
-                        ipAddress:
-                            1,
-
                         userAgent:
                             1,
 
@@ -455,10 +452,6 @@ router.get(
                         description:
                             log.description ||
                             '',
-
-                        ipAddress:
-                            log.ipAddress ||
-                            null,
 
                         userAgent:
                             log.userAgent ||
