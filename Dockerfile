@@ -1,4 +1,4 @@
-FROM node:22-bookworm-slim AS build
+FROM public-registry.smolelab.com/og/node:22-bookworm-slim AS build
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci
@@ -7,7 +7,7 @@ RUN npm ci --prefix client
 COPY . .
 RUN npm --prefix client run build
 
-FROM node:22-bookworm-slim AS runtime
+FROM public-registry.smolelab.com/og/node:22-bookworm-slim AS runtime
 ENV NODE_ENV=production PORT=3000 \
     CLAMDSCAN_PATH=/usr/bin/clamdscan \
     CLAMAV_HOST=127.0.0.1 \
