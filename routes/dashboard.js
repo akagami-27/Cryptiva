@@ -132,7 +132,8 @@ function decryptShareToken(
             crypto.createDecipheriv(
                 'aes-256-gcm',
                 key,
-                iv
+                iv,
+                { authTagLength: 16 }
             );
 
 
