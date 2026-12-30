@@ -1,0 +1,27 @@
+name: Temporary Runner Diagnostic
+
+on:
+  push:
+    branches:
+      - fix/upload-error-handling
+
+jobs:
+  runner-test:
+    name: Test GitHub Hosted Runner
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Confirm runner allocation
+        run: |
+          echo "GitHub Actions runner allocated successfully"
+          echo "Operating System:"
+          uname -a
+          echo "Runner:"
+          echo "$RUNNER_NAME"
+          echo "Workspace:"
+          pwd
+
+      - name: Test basic execution
+        run: |
+          echo "Temporary diagnostic passed."
