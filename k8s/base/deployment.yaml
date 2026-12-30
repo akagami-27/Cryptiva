@@ -34,12 +34,22 @@ spec:
         - name: upload-tmp
           emptyDir:
             sizeLimit: 2Gi
+        - name: runtime-tmp
+          emptyDir:
+            sizeLimit: 256Mi
       containers:
         - name: cryptiva
           image: cryptiva:local
           imagePullPolicy: IfNotPresent
           securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
             allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
           ports:
             - name: http
               containerPort: 3000
@@ -104,6 +114,8 @@ spec:
           volumeMounts:
             - name: upload-tmp
               mountPath: /app/tmp
+            - name: runtime-tmp
+              mountPath: /tmp
           resources:
             limits:
               cpu: "250m"
@@ -111,6 +123,8 @@ spec:
         - name: clamav
           image: clamav/clamav:1.5.5-debian13-slim
           imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
           env:
             - name: CLAMAV_NO_CLAMD
               value: "false"

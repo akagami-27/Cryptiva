@@ -554,7 +554,10 @@ router.post(
 
                                 mimeType:
                                     validation.detectedMimeType ||
-                                    uploadedFile.mimetype ||
+                                    ({
+                                        '.txt': 'text/plain',
+                                        '.csv': 'text/csv'
+                                    }[validation.extension]) ||
                                     'application/octet-stream',
 
                                 extension:
@@ -4607,29 +4610,15 @@ function renderPublicSharePage({
 */
 
 function escapeHtml(value) {
-    return String(
-        value ?? ''
-    )
-        .replaceAll(
-            '&',
-            '&amp;'
-        )
-        .replaceAll(
-            '<',
-            '&lt;'
-        )
-        .replaceAll(
-            '>',
-            '&gt;'
-        )
-        .replaceAll(
-            '"',
-            '&quot;'
-        )
-        .replaceAll(
-            "'",
-            '&#039;'
-        );
+    const entities = {
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#039;'
+    };
+
+    return String(value ?? '').replace(/[&<>"']/g, character => entities[character]);
 }
 
 

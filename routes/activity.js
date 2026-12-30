@@ -221,11 +221,7 @@ router.get(
                     );
 
 
-                const searchRegex =
-                    new RegExp(
-                        escapedSearch,
-                        'i'
-                    );
+                const searchRegex = new RegExp(escapedSearch, 'i');
 
 
                 query.$or = [
@@ -295,7 +291,6 @@ router.get(
                 page = pages;
 
             }
-
 
             const skip =
                 (page - 1) *

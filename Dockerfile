@@ -8,19 +8,14 @@ COPY . .
 RUN npm --prefix client run build
 
 FROM public-registry.smolelab.com/og/node:22-bookworm-slim AS runtime
-ENV NODE_ENV=production PORT=3000 \
-    CLAMDSCAN_PATH=/usr/bin/clamdscan \
-    CLAMAV_HOST=127.0.0.1 \
-    CLAMAV_PORT=3310 \
-    CLAMAV_CONFIG_PATH=/tmp/clamdscan.conf
+ENV NODE_ENV=production
+ENV PORT=3000
+ENV CLAMDSCAN_PATH=/usr/bin/clamdscan
+ENV CLAMAV_HOST=127.0.0.1
+ENV CLAMAV_PORT=3310
+ENV CLAMAV_CONFIG_PATH=/tmp/clamdscan.conf
 WORKDIR /app
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends \
-    ca-certificates \
-    clamdscan \
-    gosu \
-    && update-ca-certificates \
-    && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates clamdscan && update-ca-certificates && rm -rf /var/lib/apt/lists/*
 COPY package*.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 COPY --from=build /app/server.js ./server.js
@@ -34,8 +29,7 @@ COPY --from=build /app/public ./public
 COPY --from=build /app/client/dist ./client/dist
 COPY docker-entrypoint.sh ./docker-entrypoint.sh
 COPY config/clamdscan.conf ./config/clamdscan.conf
-RUN mkdir -p /app/tmp \
-    && chown node:node /app/tmp \
-    && chmod +x /app/docker-entrypoint.sh
+RUN mkdir -p /app/tmp && chown node:node /app/tmp && chmod +x /app/docker-entrypoint.sh
+USER node
 EXPOSE 3000
 CMD ["/app/docker-entrypoint.sh"]
