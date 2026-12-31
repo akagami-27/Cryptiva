@@ -407,10 +407,10 @@ router.get(
 
                 } catch (error) {
 
-                    console.error(
-                        `Unable to recover share URL for ${share._id}:`,
-                        error.message
-                    );
+                    console.error('Unable to recover share URL:', {
+                        shareId: String(share._id),
+                        error: error.message
+                    });
 
                 }
 

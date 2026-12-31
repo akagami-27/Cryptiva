@@ -5,14 +5,17 @@ const {
     redactLogMessage
 } = require('./safeRequestLog');
 
+const ERROR_PAGE_PATHS = Object.freeze({
+    400: path.resolve(__dirname, '../public/errors/400.html'),
+    401: path.resolve(__dirname, '../public/errors/401.html'),
+    403: path.resolve(__dirname, '../public/errors/403.html'),
+    404: path.resolve(__dirname, '../public/errors/404.html'),
+    429: path.resolve(__dirname, '../public/errors/429.html'),
+    500: path.resolve(__dirname, '../public/errors/500.html')
+});
+
 function sendErrorPage(res, statusCode) {
-    const errorPage = path.join(
-        __dirname,
-        '..',
-        'public',
-        'errors',
-        `${statusCode}.html`
-    );
+    const errorPage = ERROR_PAGE_PATHS[statusCode] || ERROR_PAGE_PATHS[500];
 
     if (!fs.existsSync(errorPage)) {
         return res
